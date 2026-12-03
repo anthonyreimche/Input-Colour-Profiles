@@ -1,103 +1,57 @@
-// "Assign input profile…" from the Library's right-click menu: a dialogue
-// over the app to give every targeted photo the same profile. It is mounted
-// through an empty Library toolbar slot, since a menu item only gets ids.
+// "Assign input profile…" from the Library's right-click menu: one profile for
+// every targeted photo, in core's dialogue card.
 
 import type { Controller } from "./controller";
 import { profileGroups } from "./menu";
 import { useController } from "./Panel";
 import { React, api } from "./rt";
+import type { DialogContentProps } from "./safelight";
 import { EMBEDDED } from "./tokens";
 
-type Listener = (ids: string[] | null) => void;
-
-let target: string[] | null = null;
-const listeners = new Set<Listener>();
-
-export function openAssignDialog(ids: string[]): void {
-  target = ids.length ? ids : null;
-  for (const listener of listeners) listener(target);
+interface AssignDialogProps extends DialogContentProps {
+  controller: Controller;
+  ids: string[];
 }
 
-export function closeAssignDialog(): void {
-  openAssignDialog([]);
-}
-
-function useTarget(): string[] | null {
-  const [ids, setIds] = React.useState(target);
-  React.useEffect(() => {
-    listeners.add(setIds);
-    return () => void listeners.delete(setIds);
-  }, []);
-  return ids;
-}
-
-export function AssignDialog({ controller }: { controller: Controller }) {
+function AssignDialog({ controller, ids, close }: AssignDialogProps) {
   useController(controller);
-  const ids = useTarget();
   const [value, setValue] = React.useState(EMBEDDED);
-  const { Select, Button, Row, Stack, tokens } = api.ui;
-
-  React.useEffect(() => {
-    if (!ids) return;
-    setValue(EMBEDDED);
-    return api.ui.onEscape(closeAssignDialog);
-  }, [ids]);
-
-  if (!ids) return null;
+  const { Select, Button } = api.ui;
+  const { Dialog } = api.components;
   const count = ids.length === 1 ? "1 photo" : `${ids.length} photos`;
 
   async function apply() {
-    if (!ids) return;
     await controller.assign(ids, value);
-    closeAssignDialog();
+    close();
   }
 
-  return api.reactDom.createPortal(
-    <div
-      role="presentation"
-      onMouseDown={(e) => e.target === e.currentTarget && closeAssignDialog()}
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 1000,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        background: "rgba(0, 0, 0, 0.5)",
-      }}
+  return (
+    <Dialog
+      title={`Input profile for ${count}`}
+      onClose={close}
+      onSubmit={() => void apply()}
+      footer={
+        <>
+          <Button variant="ghost" onClick={close}>
+            Cancel
+          </Button>
+          <Button variant="primary" onClick={() => void apply()}>
+            Assign
+          </Button>
+        </>
+      }
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Assign input profile"
-        style={{
-          width: 320,
-          padding: 16,
-          borderRadius: 8,
-          background: tokens.surface2,
-          border: `1px solid ${tokens.border}`,
-          color: tokens.textPrimary,
-        }}
-      >
-        <Stack gap={12}>
-          <div style={{ fontWeight: 600 }}>Input profile for {count}</div>
-          <Select
-            value={value}
-            groups={profileGroups(controller.entries(), "Embedded profile", value)}
-            ariaLabel="Input profile"
-            onChange={setValue}
-          />
-          <Row gap={8} justify="flex-end">
-            <Button variant="ghost" onClick={closeAssignDialog}>
-              Cancel
-            </Button>
-            <Button variant="primary" onClick={() => void apply()}>
-              Assign
-            </Button>
-          </Row>
-        </Stack>
-      </div>
-    </div>,
-    document.body,
+      <Select
+        value={value}
+        groups={profileGroups(controller.entries(), "Embedded profile", value)}
+        ariaLabel="Input profile"
+        onChange={setValue}
+      />
+    </Dialog>
   );
+}
+
+export function openAssignDialog(controller: Controller, ids: string[]): void {
+  if (!ids.length) return;
+  api.ui.openDialog(({ close }) => <AssignDialog controller={controller} ids={ids} close={close} />);
 }

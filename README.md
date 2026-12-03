@@ -9,7 +9,7 @@ RAW photos aren't affected. Their colour comes from the camera.
 ## What it does
 
 - **Converts from the embedded profile.** Each photo is read with its own profile and converted into Safelight's working space in floating point. A colour sRGB can't show comes through as a negative channel, as it does for RAW. Your edits can then bring it back in, and a wide-gamut export keeps it.
-- **Assigns a profile.** Give a photo a different profile when its tag is wrong, or when it has none. The **Input Profile** panel in Develop does this for the open photo. **Assign input profile…** in the Library's right-click menu does it for every selected photo.
+- **Assigns a profile.** Give a photo a different profile when its tag is wrong, or when it has none. The **Input Colour Profiles** panel in Develop does this for the open photo. **Assign input profile…** in the Library's right-click menu does it for every selected photo that isn't RAW, and is greyed out when they all are.
 - **Reads files with no profile your way.** Preferences ▸ Extensions ▸ Input Colour Profiles ▸ **Files without a profile** sets the profile they're read as. The default is sRGB, which is what the browser assumes.
 - **Takes your own profiles.** **Add profile…** in the panel adds an `.icc` or `.icm` file and gives it to the open photo. Remove takes it out again; photos that used it go back to their embedded profile.
 
@@ -49,7 +49,7 @@ npm run check    # typecheck, build, then test
 
 `npm test` runs the unit tests. `test/bundle.test.ts` checks the built bundle, so it needs `npm run build` first. `test/real-profiles.test.ts` compares against the profiles Windows ships, and skips where they aren't installed.
 
-Needs Safelight 3.2.3 or later.
+Needs Safelight 3.2.9 or later.
 
 ## Licence
 

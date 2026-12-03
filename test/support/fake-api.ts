@@ -4,13 +4,16 @@
 //
 // The catalogue is a small store of photos, one of them open; setInputProfile
 // writes the token onto it, as Safelight does. Core's Select is a native
-// <select>, so tests drive it with user-event.
+// <select>, so tests drive it with user-event. ui.openDialog mounts into
+// DialogLayer, and Dialog takes Escape and Enter as core's does.
 
 import * as React from "react";
 import { createPortal } from "react-dom";
 import type {
   ButtonProps,
   CatalogPhoto,
+  DialogContentProps,
+  DialogProps,
   FieldProps,
   GridMenuItemContribution,
   PanelContribution,
@@ -18,8 +21,8 @@ import type {
   SafelightAPI,
   SelectProps,
   SettingsContribution,
-  SlotContribution,
   StackProps,
+  StylesheetContribution,
 } from "../../src/safelight";
 import { EXTENSION_ID } from "../../src/controller";
 
@@ -35,20 +38,33 @@ type FakeMembers = Pick<
   | "registerPanel"
   | "registerSettings"
   | "registerGridMenuItem"
-  | "registerSlot"
+  | "registerStylesheet"
 > & {
   develop: Pick<SafelightAPI["develop"], "registerInputProfiles" | "invalidateInputProfiles">;
   catalog: Pick<SafelightAPI["catalog"], "useActivePhoto" | "setInputProfile">;
+  stores: { useCatalogStore: { getState(): { photos: CatalogPhoto[] } } };
   presets: Pick<SafelightAPI["presets"], "pickFile">;
-  ui: Pick<SafelightAPI["ui"], "Select" | "Button" | "Field" | "Stack" | "Row" | "tokens" | "alertDialog" | "confirmDialog" | "onEscape">;
+  ui: Pick<
+    SafelightAPI["ui"],
+    "Select" | "Button" | "Field" | "Stack" | "Row" | "tokens" | "alertDialog" | "confirmDialog" | "onEscape" | "openDialog"
+  >;
+  components: Pick<SafelightAPI["components"], "Dialog">;
 };
+
+export interface OpenedDialog {
+  id: number;
+  component: React.ComponentType<DialogContentProps>;
+  close(): void;
+}
 
 export interface Rig {
   api: SafelightAPI;
   panels: PanelContribution[];
   settingsSections: SettingsContribution[];
   menuItems: GridMenuItemContribution[];
-  slots: SlotContribution[];
+  /** Dialogues open through ui.openDialog, newest last. */
+  dialogs: OpenedDialog[];
+  stylesheets: StylesheetContribution[];
   resolvers: Resolver[];
   invalidations: number;
   /** setInputProfile calls, in order. */
@@ -66,15 +82,17 @@ export interface Rig {
   photo(id: string): CatalogPhoto | undefined;
   /** Change a setting as another window would. */
   setSettingElsewhere(key: string, value: unknown): void;
+  /** Renders the open dialogues, as core's dialogue host does. */
+  DialogLayer: React.ComponentType;
 }
 
 const TOKENS = new Proxy({}, { get: (_, key) => `var(--${String(key)})` }) as SafelightAPI["ui"]["tokens"];
 
-function Select({ value, onChange, options, groups, disabled, ariaLabel }: SelectProps) {
+function Select({ value, onChange, options, groups, disabled, ariaLabel, title }: SelectProps) {
   const items = groups ? groups.flatMap((g) => g.items) : (options ?? []);
   return React.createElement(
     "select",
-    { value, disabled, "aria-label": ariaLabel, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => onChange(e.target.value) },
+    { value, disabled, title, "aria-label": ariaLabel, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => onChange(e.target.value) },
     items.map((o) => React.createElement("option", { key: o.value, value: o.value, disabled: o.disabled }, o.label)),
   );
 }
@@ -98,7 +116,8 @@ export function fakeApi(): Rig {
     panels: [],
     settingsSections: [],
     menuItems: [],
-    slots: [],
+    dialogs: [],
+    stylesheets: [],
     resolvers: [],
     invalidations: 0,
     assigned: [],
@@ -119,7 +138,54 @@ export function fakeApi(): Rig {
       settings.set(key, value);
       settingListeners.forEach((l) => l(key, value));
     },
+    DialogLayer,
   };
+
+  const dialogListeners = new Set<() => void>();
+  let nextDialogId = 0;
+
+  function openDialog(component: React.ComponentType<DialogContentProps>): () => void {
+    const id = nextDialogId++;
+    const close = () => {
+      rig.dialogs = rig.dialogs.filter((d) => d.id !== id);
+      dialogListeners.forEach((l) => l());
+    };
+    rig.dialogs = [...rig.dialogs, { id, component, close }];
+    dialogListeners.forEach((l) => l());
+    return close;
+  }
+
+  function DialogLayer() {
+    const open = React.useSyncExternalStore(
+      (l) => {
+        dialogListeners.add(l);
+        return () => void dialogListeners.delete(l);
+      },
+      () => rig.dialogs,
+    );
+    return React.createElement(
+      React.Fragment,
+      null,
+      open.map((d) => React.createElement(d.component, { key: d.id, close: d.close })),
+    );
+  }
+
+  function Dialog({ title, onClose, onSubmit, footer, children }: DialogProps) {
+    React.useEffect(() => members.ui.onEscape(onClose), [onClose]);
+    const onKeyDown = (e: React.KeyboardEvent) => {
+      if (e.key === "Enter" && !(e.target instanceof HTMLButtonElement)) onSubmit?.();
+    };
+    return createPortal(
+      React.createElement(
+        "div",
+        { role: "dialog", "aria-modal": true, "aria-label": typeof title === "string" ? title : undefined, onKeyDown },
+        React.createElement("h2", null, title),
+        children,
+        footer,
+      ),
+      document.body,
+    );
+  }
 
   function useActivePhoto(): CatalogPhoto | undefined {
     return React.useSyncExternalStore(
@@ -147,7 +213,7 @@ export function fakeApi(): Rig {
     registerPanel: (c) => void rig.panels.push(c),
     registerSettings: (c) => void rig.settingsSections.push(c),
     registerGridMenuItem: (c) => void rig.menuItems.push(c),
-    registerSlot: (c) => void rig.slots.push(c),
+    registerStylesheet: (c) => void rig.stylesheets.push(c),
     develop: {
       registerInputProfiles: (r) => void rig.resolvers.push(r),
       invalidateInputProfiles: () => void rig.invalidations++,
@@ -160,6 +226,7 @@ export function fakeApi(): Rig {
         emitPhotos();
       },
     },
+    stores: { useCatalogStore: { getState: () => ({ photos }) } },
     presets: { pickFile: async () => rig.nextFile },
     ui: {
       Select,
@@ -174,7 +241,9 @@ export function fakeApi(): Rig {
         rig.escapeHandlers.push(handler);
         return () => void rig.escapeHandlers.splice(rig.escapeHandlers.indexOf(handler), 1);
       },
+      openDialog,
     },
+    components: { Dialog },
   };
 
   rig.api = new Proxy(members, {

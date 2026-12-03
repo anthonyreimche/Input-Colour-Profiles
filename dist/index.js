@@ -96,24 +96,24 @@ async function y(e) {
 	}
 	return h(m(i));
 }
-async function b(e) {
+async function ee(e) {
 	let t = new Blob([e]).stream().pipeThrough(new DecompressionStream("deflate"));
 	return new Uint8Array(await new Response(t).arrayBuffer());
 }
-async function ee(e) {
+async function te(e) {
 	let t = 8;
 	for (; t + 8 <= e.size;) {
 		let n = await e.read(t, 8), r = f(n, 0), i = u(n, 4, 4);
 		if (i === "IDAT" || i === "IEND") return null;
 		if (i === "iCCP") {
 			let n = await e.read(t + 8, r), i = n.indexOf(0);
-			return i < 1 || n[i + 1] !== 0 ? null : h(await b(n.subarray(i + 2)));
+			return i < 1 || n[i + 1] !== 0 ? null : h(await ee(n.subarray(i + 2)));
 		}
 		t += 12 + r;
 	}
 	return null;
 }
-async function x(e) {
+async function b(e) {
 	let t = 12;
 	for (; t + 8 <= e.size;) {
 		let n = await e.read(t, 8), r = p(n, 4);
@@ -122,18 +122,18 @@ async function x(e) {
 	}
 	return null;
 }
-var te = 34675;
-async function S(e, t) {
+var ne = 34675;
+async function x(e, t) {
 	let n = (e, n) => t ? e[n] | e[n + 1] << 8 : d(e, n), r = (e, n) => t ? p(e, n) : f(e, n), i = r(await e.read(4, 4), 0), a = n(await e.read(i, 2), 0), o = await e.read(i + 2, a * 12);
 	for (let t = 0; t < a; t++) {
 		let i = t * 12;
-		if (n(o, i) !== te) continue;
+		if (n(o, i) !== ne) continue;
 		let a = r(o, i + 4);
 		return a > 4 ? h(await e.read(r(o, i + 8), a)) : null;
 	}
 	return null;
 }
-async function C(e, t, n) {
+async function S(e, t, n) {
 	let r = [], i = t;
 	for (; i + 8 <= n;) {
 		let t = await e.read(i, 8), a = f(t, 0), o = 8;
@@ -150,16 +150,16 @@ async function C(e, t, n) {
 	}
 	return r;
 }
-async function w(e, t, n, r = 0) {
-	return (await C(e, t.start + r, t.end)).find((e) => e.type === n) ?? null;
+async function C(e, t, n, r = 0) {
+	return (await S(e, t.start + r, t.end)).find((e) => e.type === n) ?? null;
 }
-async function ne(e) {
-	let t = (await C(e, 0, e.size)).find((e) => e.type === "meta");
+async function re(e) {
+	let t = (await S(e, 0, e.size)).find((e) => e.type === "meta");
 	if (!t) return null;
-	let n = await w(e, t, "iprp", 4), r = n && await w(e, n, "ipco");
+	let n = await C(e, t, "iprp", 4), r = n && await C(e, n, "ipco");
 	if (!r) return null;
 	let i = null;
-	for (let t of await C(e, r.start, r.end)) {
+	for (let t of await S(e, r.start, r.end)) {
 		if (t.type !== "colr" || t.end - t.start < 4) continue;
 		let n = u(await e.read(t.start, 4), 0, 4);
 		if (n === "prof" || n === "rICC") return h(await e.read(t.start + 4, t.end - t.start - 4));
@@ -174,34 +174,34 @@ async function ne(e) {
 	}
 	return i;
 }
-async function T(e) {
+async function w(e) {
 	if (e.size < 12) return null;
 	let t = l(e);
 	try {
 		let e = await t.read(0, 12);
-		return e[0] === 255 && e[1] === 216 ? await y(t) : f(e, 0) === 2303741511 ? await ee(t) : u(e, 0, 4) === "RIFF" && u(e, 8, 4) === "WEBP" ? await x(t) : u(e, 0, 4) === "II*\0" ? await S(t, !0) : u(e, 0, 4) === "MM\0*" ? await S(t, !1) : u(e, 4, 4) === "ftyp" ? await ne(t) : null;
+		return e[0] === 255 && e[1] === 216 ? await y(t) : f(e, 0) === 2303741511 ? await te(t) : u(e, 0, 4) === "RIFF" && u(e, 8, 4) === "WEBP" ? await b(t) : u(e, 0, 4) === "II*\0" ? await x(t, !0) : u(e, 0, 4) === "MM\0*" ? await x(t, !1) : u(e, 4, 4) === "ftyp" ? await re(t) : null;
 	} catch {
 		return null;
 	}
 }
 //#endregion
 //#region src/profile.ts
-var E = {
+var T = {
 	notIcc: "This file isn't an ICC profile, or it's damaged.",
 	colorSpace: "This profile isn't for RGB or greyscale images.",
 	noMatrix: "This profile has no matrix and tone curves. Profiles made as \"curves + matrix\" or \"single curve + matrix\" work.",
 	noGrayCurve: "This greyscale profile has no tone curve.",
 	curveType: "This profile uses a tone curve type Safelight can't read.",
 	primaries: "This profile's primaries don't describe red, green and blue. Profiles built with a swapped matrix aren't supported."
-}, re = 128, D = 256, ie = [
+}, ie = 128, E = 256, ae = [
 	1,
 	3,
 	4,
 	5,
 	7
-], O = (e, t) => String.fromCharCode(e[t], e[t + 1], e[t + 2], e[t + 3]), ae = (e) => Math.min(1, Math.max(0, e));
-function oe(e, t, n) {
-	let r = t.getUint32(re);
+], D = (e, t) => String.fromCharCode(e[t], e[t + 1], e[t + 2], e[t + 3]), oe = (e) => Math.min(1, Math.max(0, e));
+function se(e, t, n) {
+	let r = t.getUint32(ie);
 	if (132 + r * 12 > n) return null;
 	let i = /* @__PURE__ */ new Map();
 	for (let a = 0; a < r; a++) {
@@ -210,12 +210,12 @@ function oe(e, t, n) {
 			size: t.getUint32(r + 8)
 		};
 		if (o.offset + o.size > n) return null;
-		i.set(O(e, r), o);
+		i.set(D(e, r), o);
 	}
 	return i;
 }
-function se(e, t, n) {
-	if (n.size < 20 || O(e, n.offset) !== "XYZ ") return null;
+function ce(e, t, n) {
+	if (n.size < 20 || D(e, n.offset) !== "XYZ ") return null;
 	let r = n.offset + 8;
 	return [
 		t.getInt32(r) / 65536,
@@ -223,13 +223,13 @@ function se(e, t, n) {
 		t.getInt32(r + 8) / 65536
 	];
 }
-function ce(e, t, n) {
+function le(e, t, n) {
 	let r = n.offset;
-	if (n.size < 12) return E.notIcc;
-	let i = O(e, r);
+	if (n.size < 12) return T.notIcc;
+	let i = D(e, r);
 	if (i === "curv") {
 		let e = t.getUint32(r + 8);
-		if (n.size < 12 + e * 2) return E.notIcc;
+		if (n.size < 12 + e * 2) return T.notIcc;
 		if (e === 0) return (e) => e;
 		if (e === 1) {
 			let e = t.getUint16(r + 12) / 256;
@@ -237,14 +237,14 @@ function ce(e, t, n) {
 		}
 		let i = Array.from({ length: e }, (e, n) => t.getUint16(r + 12 + n * 2) / 65535);
 		return (t) => {
-			let n = ae(t) * (e - 1), r = Math.min(e - 2, Math.floor(n));
+			let n = oe(t) * (e - 1), r = Math.min(e - 2, Math.floor(n));
 			return i[r] + (i[r + 1] - i[r]) * (n - r);
 		};
 	}
-	if (i !== "para") return E.curveType;
-	let a = t.getUint16(r + 8), o = ie[a];
-	if (o === void 0) return E.curveType;
-	if (n.size < 12 + o * 4) return E.notIcc;
+	if (i !== "para") return T.curveType;
+	let a = t.getUint16(r + 8), o = ae[a];
+	if (o === void 0) return T.curveType;
+	if (n.size < 12 + o * 4) return T.notIcc;
 	let [s, c, l, u, d, f, p] = Array.from({ length: o }, (e, n) => t.getInt32(r + 12 + n * 4) / 65536);
 	switch (a) {
 		case 0: return (e) => e ** +s;
@@ -254,16 +254,16 @@ function ce(e, t, n) {
 		default: return (e) => e >= d ? (c * e + l) ** +s + f : u * e + p;
 	}
 }
-function le(e, t, n) {
+function O(e, t, n) {
 	if (!n || n.size < 12) return "";
-	let r = n.offset, i = "", a = O(e, r);
+	let r = n.offset, i = "", a = D(e, r);
 	if (a === "desc") {
 		let a = t.getUint32(r + 8);
 		if (12 + a > n.size) return "";
-		for (let t = 0; t < Math.min(a, D); t++) i += String.fromCharCode(e[r + 12 + t]);
+		for (let t = 0; t < Math.min(a, E); t++) i += String.fromCharCode(e[r + 12 + t]);
 	} else if (a === "mluc") {
 		if (n.size < 28 || t.getUint32(r + 8) < 1) return "";
-		let e = Math.min(t.getUint32(r + 20), D * 2), a = t.getUint32(r + 24);
+		let e = Math.min(t.getUint32(r + 20), E * 2), a = t.getUint32(r + 24);
 		if (a + e > n.size) return "";
 		for (let n = 0; n + 1 < e; n += 2) i += String.fromCharCode(t.getUint16(r + a + n));
 	}
@@ -280,7 +280,7 @@ function ue(e, t, n) {
 function de(e, t, n) {
 	let r = [];
 	for (let i of n) {
-		let n = ce(e, t, i);
+		let n = le(e, t, i);
 		if (typeof n == "string") return n;
 		r.push(n);
 	}
@@ -289,25 +289,25 @@ function de(e, t, n) {
 function A(e) {
 	if (e.length < 132) return "";
 	let t = new DataView(e.buffer, e.byteOffset, e.byteLength), n = t.getUint32(0);
-	if (O(e, 36) !== "acsp" || n > e.length) return "";
-	let r = oe(e, t, n);
-	return r ? le(e, t, r.get("desc")) : "";
+	if (D(e, 36) !== "acsp" || n > e.length) return "";
+	let r = se(e, t, n);
+	return r ? O(e, t, r.get("desc")) : "";
 }
 function j(e) {
 	let t = (e) => ({
 		ok: !1,
 		error: e
 	});
-	if (e.length < 132) return t(E.notIcc);
+	if (e.length < 132) return t(T.notIcc);
 	let n = new DataView(e.buffer, e.byteOffset, e.byteLength), r = n.getUint32(0);
-	if (O(e, 36) !== "acsp" || r < 132 || r > e.length) return t(E.notIcc);
-	let i = oe(e, n, r);
-	if (!i) return t(E.notIcc);
-	let a = le(e, n, i.get("desc")), o = O(e, 16);
+	if (D(e, 36) !== "acsp" || r < 132 || r > e.length) return t(T.notIcc);
+	let i = se(e, n, r);
+	if (!i) return t(T.notIcc);
+	let a = O(e, n, i.get("desc")), o = D(e, 16);
 	if (o === "GRAY") {
 		let r = i.get("kTRC");
-		if (!r) return t(E.noGrayCurve);
-		let o = ce(e, n, r);
+		if (!r) return t(T.noGrayCurve);
+		let o = le(e, n, r);
 		return typeof o == "string" ? t(o) : {
 			ok: !0,
 			profile: {
@@ -321,7 +321,7 @@ function j(e) {
 			}
 		};
 	}
-	if (o !== "RGB ") return t(E.colorSpace);
+	if (o !== "RGB ") return t(T.colorSpace);
 	let s = [
 		"rXYZ",
 		"gXYZ",
@@ -331,11 +331,11 @@ function j(e) {
 		"gTRC",
 		"bTRC"
 	].map((e) => i.get(e));
-	if (s.some((e) => !e) || c.some((e) => !e)) return t(E.noMatrix);
+	if (s.some((e) => !e) || c.some((e) => !e)) return t(T.noMatrix);
 	let l = [];
 	for (let r of s) {
-		let i = se(e, n, r);
-		if (!i) return t(E.notIcc);
+		let i = ce(e, n, r);
+		if (!i) return t(T.notIcc);
 		l.push(i);
 	}
 	let u = de(e, n, c);
@@ -357,7 +357,7 @@ function j(e) {
 				u[2]
 			]
 		}
-	} : t(E.primaries);
+	} : t(T.primaries);
 }
 //#endregion
 //#region src/spaces.ts
@@ -559,16 +559,16 @@ function be(e) {
 		return null;
 	}
 }
-async function xe(e) {
+async function G(e) {
 	let t = await crypto.subtle.digest("SHA-1", e);
 	return Array.from(new Uint8Array(t), (e) => e.toString(16).padStart(2, "0")).join("");
 }
-var Se = (e) => typeof e == "object" && !!e && typeof e.id == "string" && typeof e.label == "string" && typeof e.data == "string", Ce = V.map(({ id: e, label: t, profile: n }) => ({
+var xe = (e) => typeof e == "object" && !!e && typeof e.id == "string" && typeof e.label == "string" && typeof e.data == "string", Se = V.map(({ id: e, label: t, profile: n }) => ({
 	id: e,
 	label: t,
 	profile: n,
 	user: !1
-})), we = class {
+})), Ce = class {
 	settings;
 	userEntries = [];
 	constructor(e) {
@@ -587,7 +587,7 @@ var Se = (e) => typeof e == "object" && !!e && typeof e.id == "string" && typeof
 		}
 	}
 	list() {
-		return [...Ce, ...this.userEntries];
+		return [...Se, ...this.userEntries];
 	}
 	get(e) {
 		return this.list().find((t) => t.id === e) ?? null;
@@ -595,7 +595,7 @@ var Se = (e) => typeof e == "object" && !!e && typeof e.id == "string" && typeof
 	async add(e, t) {
 		let n = j(e);
 		if (!n.ok) return n;
-		let r = `${W}${await xe(e)}`, i = this.get(r);
+		let r = `${W}${await G(e)}`, i = this.get(r);
 		if (i) return {
 			ok: !0,
 			entry: i
@@ -615,9 +615,9 @@ var Se = (e) => typeof e == "object" && !!e && typeof e.id == "string" && typeof
 	}
 	stored() {
 		let e = this.settings.get(U, []);
-		return Array.isArray(e) ? e.filter(Se) : [];
+		return Array.isArray(e) ? e.filter(xe) : [];
 	}
-}, Te = 4096, Ee = [
+}, K = 4096, q = [
 	1,
 	0,
 	0,
@@ -627,7 +627,7 @@ var Se = (e) => typeof e == "object" && !!e && typeof e.id == "string" && typeof
 	0,
 	0,
 	1
-], De = (e, t, n) => [
+], we = (e, t, n) => [
 	e[0],
 	t[0],
 	n[0],
@@ -638,7 +638,7 @@ var Se = (e) => typeof e == "object" && !!e && typeof e.id == "string" && typeof
 	t[2],
 	n[2]
 ];
-function Oe(e, t) {
+function Te(e, t) {
 	let n = [];
 	for (let r = 0; r < 3; r++) for (let i = 0; i < 3; i++) {
 		let a = 0;
@@ -647,7 +647,7 @@ function Oe(e, t) {
 	}
 	return n;
 }
-function ke(e) {
+function Ee(e) {
 	let [t, n, r, i, a, o, s, c, l] = e, u = a * l - o * c, d = o * s - i * l, f = i * c - a * s, p = t * u + n * d + r * f;
 	return [
 		u / p,
@@ -661,51 +661,51 @@ function ke(e) {
 		(t * a - n * i) / p
 	];
 }
-var Ae = ge(B), je = ke(De(...Ae.colorants));
-function G(e) {
-	let t = new Float32Array(Te);
-	for (let n = 0; n < Te; n++) t[n] = e(n / 4095);
+var De = ge(B), Oe = Ee(we(...De.colorants));
+function J(e) {
+	let t = new Float32Array(K);
+	for (let n = 0; n < K; n++) t[n] = e(n / 4095);
 	return t;
 }
-function Me(e) {
+function ke(e) {
 	let [t, n, r] = e.curves;
 	return {
 		trc: [
-			G(t),
-			G(n),
-			G(r)
+			J(t),
+			J(n),
+			J(r)
 		],
-		toRec709: e.kind === "gray" ? [...Ee] : Oe(je, De(...e.colorants))
+		toRec709: e.kind === "gray" ? [...q] : Te(Oe, we(...e.colorants))
 	};
 }
-var Ne = .002, Pe = .001, Fe = Me(Ae).trc[0];
-function Ie(e) {
-	return !e.toRec709.some((e, t) => Math.abs(e - Ee[t]) > Ne) && e.trc.every((e) => e.every((e, t) => Math.abs(e - Fe[t]) <= Pe));
+var Ae = .002, je = .001, Me = ke(De).trc[0];
+function Ne(e) {
+	return !e.toRec709.some((e, t) => Math.abs(e - q[t]) > Ae) && e.trc.every((e) => e.every((e, t) => Math.abs(e - Me[t]) <= je));
 }
 //#endregion
 //#region src/resolver.ts
-var Le = 32;
-async function Re(e) {
+var Pe = 32;
+async function Fe(e) {
 	if (e.kind === "nclx") return {
 		key: `nclx:${e.primaries}/${e.transfer}`,
 		profile: H(e)
 	};
 	let t = j(e.bytes);
 	return {
-		key: `icc:${await xe(e.bytes)}`,
+		key: `icc:${await G(e.bytes)}`,
 		profile: t.ok ? t.profile : null
 	};
 }
-function ze({ library: e, untaggedProfileId: n }) {
+function Ie({ library: e, untaggedProfileId: n }) {
 	let r = /* @__PURE__ */ new Map();
 	function i({ key: e, profile: t }) {
 		let n = r.get(e);
 		if (n) return n;
-		let i = Me(t), a = {
+		let i = ke(t), a = {
 			transform: i,
-			srgb: Ie(i)
+			srgb: Ne(i)
 		};
-		return r.size >= Le && r.delete(r.keys().next().value), r.set(e, a), a;
+		return r.size >= Pe && r.delete(r.keys().next().value), r.set(e, a), a;
 	}
 	let a = (t) => {
 		let n = e.get(t);
@@ -715,7 +715,7 @@ function ze({ library: e, untaggedProfileId: n }) {
 		} : null;
 	};
 	return { async resolve(e, r) {
-		let o = await T(r), s = o ? await Re(o) : null;
+		let o = await w(r), s = o ? await Fe(o) : null;
 		if (s && !s.profile) return null;
 		let c = s?.profile ? i({
 			key: s.key,
@@ -726,8 +726,8 @@ function ze({ library: e, untaggedProfileId: n }) {
 		return d.srgb && f ? null : d.transform;
 	} };
 }
-async function Be(e) {
-	let t = await T(e);
+async function Le(e) {
+	let t = await w(e);
 	if (!t) return { kind: "none" };
 	if (t.kind === "nclx") {
 		let e = H(t);
@@ -752,21 +752,27 @@ async function Be(e) {
 }
 //#endregion
 //#region src/rt.ts
-var K, q;
-function Ve(e) {
-	q = e, K = e.react;
+var Y, X;
+function Re(e) {
+	X = e, Y = e.react;
 }
 //#endregion
 //#region src/Panel.tsx
-function He(e) {
-	return K.useSyncExternalStore(e.subscribe, e.revision);
+var Z = "input-colour-profiles-note", ze = 12;
+function Be(e) {
+	return `:where(.${Z}) { padding: ${ze}px; font-size: 11px; color: ${e.textMuted}; }
+html.sl-larger-text .${Z} { font-size: 13px !important; line-height: 1.45 !important; }
+`;
 }
-function Ue(e) {
-	let [t, n] = K.useState(null), r = e?.id;
-	return K.useEffect(() => {
+function Ve(e) {
+	return Y.useSyncExternalStore(e.subscribe, e.revision);
+}
+function He(e) {
+	let [t, n] = Y.useState(null), r = e?.id;
+	return Y.useEffect(() => {
 		if (!e?.fileHandle || !o(e.filename)) return;
 		let t = !0;
-		return e.fileHandle.getFile().then(Be).then((r) => t && n({
+		return e.fileHandle.getFile().then(Le).then((r) => t && n({
 			id: e.id,
 			description: r
 		})).catch(() => {}), () => {
@@ -774,134 +780,97 @@ function Ue(e) {
 		};
 	}, [r]), t && t.id === r ? t.description : null;
 }
-function We(e, t) {
+function Ue(e, t) {
 	return e ? e.kind === "none" ? `No profile: read as ${t}` : `Embedded: ${e.name}` : "Embedded profile";
 }
-function Ge({ controller: e }) {
-	He(e);
-	let { Select: t, Button: n, Field: a, Stack: c, Row: l, tokens: u, alertDialog: d, confirmDialog: f } = q.ui, p = q.catalog.useActivePhoto(), m = Ue(p), h = (e) => /* @__PURE__ */ K.createElement("div", { style: {
-		padding: 8,
-		color: u.textMuted,
-		fontSize: 11
-	} }, e);
-	if (!p) return h("No photo is open.");
-	if (!o(p.filename)) return h("RAW photos take their colour from the camera, not from a profile.");
-	let g = r(p.inputProfile), _ = e.entries(), v = s(_, We(m, e.library.get(e.untagged())?.label ?? "sRGB"), g), y = _.find((e) => e.id === g), b = m?.kind === "unsupported", ee = b ? `${m.name}: ${m.reason} Safelight's standard decode shows this photo.` : g !== "embedded" && !y ? `${i}: it was removed, so the embedded profile is used.` : void 0;
-	async function x() {
-		let t = await q.presets.pickFile(".icc,.icm");
+function We({ controller: e }) {
+	Ve(e);
+	let { Select: t, Button: n, Field: a, Stack: c, Row: l, alertDialog: u, confirmDialog: d } = X.ui, f = X.catalog.useActivePhoto(), p = He(f), m = (e) => /* @__PURE__ */ Y.createElement("div", { className: Z }, e);
+	if (!f) return m("No photo is open.");
+	if (!o(f.filename)) return m("RAW photos take their colour from the camera, not from a profile.");
+	let h = r(f.inputProfile), g = e.entries(), _ = s(g, Ue(p, e.library.get(e.untagged())?.label ?? "sRGB"), h), v = g.find((e) => e.id === h), y = p?.kind === "unsupported", ee = y ? `${p.name}: ${p.reason} Safelight's standard decode shows this photo.` : h !== "embedded" && !v ? `${i}: it was removed, so the embedded profile is used.` : void 0;
+	async function te() {
+		let t = await X.presets.pickFile(".icc,.icm");
 		if (!t) return;
 		let n = await e.addFromFile(t);
-		n.ok ? p && await e.assign([p.id], n.entry.id) : await d({
+		n.ok ? f && await e.assign([f.id], n.entry.id) : await u({
 			title: "Couldn't add this profile",
 			message: n.error
 		});
 	}
-	async function te() {
-		y?.user && await f({
-			title: `Remove ${y.label}?`,
+	async function b() {
+		v?.user && await d({
+			title: `Remove ${v.label}?`,
 			message: "Photos given this profile go back to their embedded profile.",
 			confirmLabel: "Remove",
 			variant: "danger"
-		}) && e.remove(y.id);
+		}) && e.remove(v.id);
 	}
-	return /* @__PURE__ */ K.createElement("div", { style: { padding: 8 } }, /* @__PURE__ */ K.createElement(c, { gap: 8 }, /* @__PURE__ */ K.createElement(a, {
-		label: "Input profile",
-		hint: ee
-	}, /* @__PURE__ */ K.createElement(t, {
-		value: g,
-		groups: v,
-		disabled: b,
+	return /* @__PURE__ */ Y.createElement("div", { style: { padding: ze } }, /* @__PURE__ */ Y.createElement(c, { gap: 8 }, /* @__PURE__ */ Y.createElement(a, { label: "Input profile" }, /* @__PURE__ */ Y.createElement(t, {
+		value: h,
+		title: ee,
+		groups: _,
+		disabled: y,
 		ariaLabel: "Input profile",
-		onChange: (t) => void e.assign([p.id], t)
-	})), /* @__PURE__ */ K.createElement(l, { gap: 6 }, /* @__PURE__ */ K.createElement(n, {
+		onChange: (t) => void e.assign([f.id], t)
+	})), /* @__PURE__ */ Y.createElement(l, { gap: 6 }, /* @__PURE__ */ Y.createElement(n, {
 		size: "sm",
 		variant: "secondary",
-		onClick: () => void x()
-	}, "Add profile…"), y?.user ? /* @__PURE__ */ K.createElement(n, {
+		onClick: () => void te()
+	}, "Add profile…"), v?.user ? /* @__PURE__ */ Y.createElement(n, {
 		size: "sm",
 		variant: "ghost",
-		onClick: () => void te()
+		onClick: () => void b()
 	}, "Remove") : null)));
 }
 //#endregion
 //#region src/AssignDialog.tsx
-var J = null, Y = /* @__PURE__ */ new Set();
-function Ke(e) {
-	J = e.length ? e : null;
-	for (let e of Y) e(J);
-}
-function X() {
-	Ke([]);
-}
-function qe() {
-	let [e, t] = K.useState(J);
-	return K.useEffect(() => (Y.add(t), () => void Y.delete(t)), []), e;
-}
-function Je({ controller: t }) {
-	He(t);
-	let n = qe(), [r, i] = K.useState(e), { Select: a, Button: o, Row: c, Stack: l, tokens: u } = q.ui;
-	if (K.useEffect(() => {
-		if (n) return i(e), q.ui.onEscape(X);
-	}, [n]), !n) return null;
-	let d = n.length === 1 ? "1 photo" : `${n.length} photos`;
-	async function f() {
-		n && (await t.assign(n, r), X());
+function Ge({ controller: t, ids: n, close: r }) {
+	Ve(t);
+	let [i, a] = Y.useState(e), { Select: o, Button: c } = X.ui, { Dialog: l } = X.components, u = n.length === 1 ? "1 photo" : `${n.length} photos`;
+	async function d() {
+		await t.assign(n, i), r();
 	}
-	return q.reactDom.createPortal(/* @__PURE__ */ K.createElement("div", {
-		role: "presentation",
-		onMouseDown: (e) => e.target === e.currentTarget && X(),
-		style: {
-			position: "fixed",
-			inset: 0,
-			zIndex: 1e3,
-			display: "flex",
-			alignItems: "center",
-			justifyContent: "center",
-			background: "rgba(0, 0, 0, 0.5)"
-		}
-	}, /* @__PURE__ */ K.createElement("div", {
-		role: "dialog",
-		"aria-modal": "true",
-		"aria-label": "Assign input profile",
-		style: {
-			width: 320,
-			padding: 16,
-			borderRadius: 8,
-			background: u.surface2,
-			border: `1px solid ${u.border}`,
-			color: u.textPrimary
-		}
-	}, /* @__PURE__ */ K.createElement(l, { gap: 12 }, /* @__PURE__ */ K.createElement("div", { style: { fontWeight: 600 } }, "Input profile for ", d), /* @__PURE__ */ K.createElement(a, {
-		value: r,
-		groups: s(t.entries(), "Embedded profile", r),
+	return /* @__PURE__ */ Y.createElement(l, {
+		title: `Input profile for ${u}`,
+		onClose: r,
+		onSubmit: () => void d(),
+		footer: /* @__PURE__ */ Y.createElement(Y.Fragment, null, /* @__PURE__ */ Y.createElement(c, {
+			variant: "ghost",
+			onClick: r
+		}, "Cancel"), /* @__PURE__ */ Y.createElement(c, {
+			variant: "primary",
+			onClick: () => void d()
+		}, "Assign"))
+	}, /* @__PURE__ */ Y.createElement(o, {
+		value: i,
+		groups: s(t.entries(), "Embedded profile", i),
 		ariaLabel: "Input profile",
-		onChange: i
-	}), /* @__PURE__ */ K.createElement(c, {
-		gap: 8,
-		justify: "flex-end"
-	}, /* @__PURE__ */ K.createElement(o, {
-		variant: "ghost",
-		onClick: X
-	}, "Cancel"), /* @__PURE__ */ K.createElement(o, {
-		variant: "primary",
-		onClick: () => void f()
-	}, "Assign"))))), document.body);
+		onChange: a
+	}));
+}
+function Ke(e, t) {
+	t.length && X.ui.openDialog(({ close: n }) => /* @__PURE__ */ Y.createElement(Ge, {
+		controller: e,
+		ids: t,
+		close: n
+	}));
 }
 //#endregion
 //#region src/controller.ts
-var Z = "input-colour-profiles", Ye = "untagged", Xe = "This profile is over 1 MB. Safelight reads only a profile's matrix and tone curves, so use a matrix profile.";
-function Ze(e) {
-	let t = new we(e.settings), r = () => {
-		let n = e.settings.get(Ye, B);
+var Q = "input-colour-profiles", qe = "untagged", Je = "This profile is over 1 MB. Safelight reads only a profile's matrix and tone curves, so use a matrix profile.";
+function Ye(e) {
+	let t = new Ce(e.settings), r = () => {
+		let n = e.settings.get(qe, B);
 		return t.get(n) ? n : B;
-	}, i = ze({
+	}, i = Ie({
 		library: t,
 		untaggedProfileId: r
-	}), a = /* @__PURE__ */ new Set(), o = 0, s = () => {
-		o++;
+	}), a = /* @__PURE__ */ new Set(), s = 0, c = () => {
+		s++;
 		for (let e of a) e();
-	}, c = e.settings.onChange((n) => {
-		n === "userProfiles" && t.reload(), (n === "userProfiles" || n === "untagged") && (e.develop.invalidateInputProfiles(), s());
+	}, l = e.settings.onChange((n) => {
+		n === "userProfiles" && t.reload(), (n === "userProfiles" || n === "untagged") && (e.develop.invalidateInputProfiles(), c());
 	});
 	return {
 		library: t,
@@ -909,64 +878,74 @@ function Ze(e) {
 		untagged: r,
 		entries: () => t.list(),
 		assign: (t, r) => e.catalog.setInputProfile(t, n(r)),
+		convertible(t) {
+			let n = new Set(t);
+			return e.stores.useCatalogStore.getState().photos.filter((e) => n.has(e.id) && o(e.filename)).map((e) => e.id);
+		},
 		async addFromFile(e) {
 			return e.size > 1048576 ? {
 				ok: !1,
-				error: Xe
+				error: Je
 			} : t.add(new Uint8Array(await e.arrayBuffer()), e.name);
 		},
 		remove: (e) => t.remove(e),
 		subscribe(e) {
 			return a.add(e), () => void a.delete(e);
 		},
-		revision: () => o,
+		revision: () => s,
 		dispose() {
-			c(), a.clear();
+			l(), a.clear();
 		}
 	};
 }
 //#endregion
 //#region src/index.tsx
-var Qe = `${Z}.panel`, $e = `${Z}.assign`, et = `${Z}.dialog`, Q = null;
-function $(e, t) {
-	e.registerSettings({ fields: [{
-		key: Ye,
-		label: "Files without a profile",
-		hint: "The profile a photo with no embedded profile is read as.",
-		type: "select",
-		default: B,
-		options: t.entries().map((e) => ({
-			value: e.id,
-			label: e.label
-		}))
-	}] });
+var Xe = `${Q}.panel`, Ze = `${Q}.assign`, Qe = `${Q}.styles`, $ = null;
+function $e(e, t) {
+	e.registerSettings({
+		title: "Input Colour Profiles",
+		fields: [{
+			key: qe,
+			label: "Files without a profile",
+			hint: "The profile a photo with no embedded profile is read as.",
+			type: "select",
+			default: B,
+			options: t.entries().map((e) => ({
+				value: e.id,
+				label: e.label
+			}))
+		}]
+	});
 }
-function tt(e) {
-	Ve(e), Q?.dispose();
-	let t = Ze(e);
-	Q = t, e.develop.registerInputProfiles(t.resolver), $(e, t), t.subscribe(() => $(e, t)), e.registerPanel({
+function et(e) {
+	Re(e), $?.dispose();
+	let t = Ye(e);
+	$ = t, e.develop.registerInputProfiles(t.resolver), $e(e, t), t.subscribe(() => $e(e, t)), e.registerStylesheet({
 		id: Qe,
+		css: Be(e.ui.tokens)
+	}), e.registerPanel({
+		id: Xe,
 		title: "Input Profile",
-		component: () => /* @__PURE__ */ K.createElement(Ge, { controller: t }),
+		component: () => /* @__PURE__ */ Y.createElement(We, { controller: t }),
 		defaultDock: {
 			module: "develop",
 			direction: "right"
 		},
 		modules: ["develop"]
 	}), e.registerGridMenuItem({
-		id: $e,
-		label: (e) => e.length > 1 ? `Assign input profile… (${e.length})` : "Assign input profile…",
-		onClick: Ke
-	}), e.registerSlot({
-		id: et,
-		slot: "library-toolbar",
-		component: () => /* @__PURE__ */ K.createElement(Je, { controller: t })
+		id: Ze,
+		label: (e) => {
+			let n = t.convertible(e).length;
+			return n > 1 ? `Assign input profile… (${n})` : "Assign input profile…";
+		},
+		enabled: (e) => t.convertible(e).length > 0,
+		onClick: (e) => Ke(t, t.convertible(e))
 	});
 }
-function nt() {
-	Q?.dispose(), Q = null;
+function tt() {
+	$?.dispose(), $ = null;
 }
 //#endregion
-export { et as DIALOG_SLOT_ID, $e as MENU_ID, Qe as PANEL_ID, tt as activate, nt as deactivate };
+export { Ze as MENU_ID, Xe as PANEL_ID, Qe as STYLESHEET_ID, et as activate, tt as deactivate };
 
 //# sourceMappingURL=index.js.map

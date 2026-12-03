@@ -4,8 +4,9 @@ import * as React from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import manifest from "../safelight.json";
 import { EXTENSION_ID, UNTAGGED_KEY } from "../src/controller";
-import { activate, deactivate, DIALOG_SLOT_ID, MENU_ID, PANEL_ID } from "../src/index";
+import { activate, deactivate, MENU_ID, PANEL_ID } from "../src/index";
 import { USER_PROFILES_KEY } from "../src/library";
+import { NOTE_CLASS } from "../src/Panel";
 import { fakeApi, type Rig } from "./support/fake-api";
 import { buildProfile, descTag, gammaCurv, jpegWith, tableCurv, type Xyz } from "./support/icc-builder";
 
@@ -33,8 +34,8 @@ function Panel({ rig }: { rig: Rig }) {
 }
 
 function DialogHost({ rig }: { rig: Rig }) {
-  const C = rig.slots.find((s) => s.id === DIALOG_SLOT_ID)!.component;
-  return <C />;
+  const { DialogLayer } = rig;
+  return <DialogLayer />;
 }
 
 const menu = () => screen.getByLabelText<HTMLSelectElement>("Input profile");
@@ -50,14 +51,25 @@ describe("activate", () => {
     expect(EXTENSION_ID).toBe(manifest.id);
   });
 
-  it("registers the resolver, the panel, the settings, the menu item and the dialogue host", () => {
+  it("registers the resolver, the panel, the settings and the menu item", () => {
     const rig = start();
     expect(rig.resolvers).toHaveLength(1);
     expect(rig.panels.map((p) => p.id)).toEqual([PANEL_ID]);
     expect(rig.menuItems.map((m) => m.id)).toEqual([MENU_ID]);
-    expect(rig.slots.map((s) => s.id)).toEqual([DIALOG_SLOT_ID]);
     const field = rig.settingsSections.at(-1)!.fields[0];
     expect(field).toMatchObject({ key: UNTAGGED_KEY, type: "select", default: "srgb" });
+  });
+
+  it("titles its Preferences section with the extension's name", () => {
+    const rig = start();
+    expect(rig.settingsSections.at(-1)!.title).toBe(manifest.name);
+  });
+
+  it("keeps the title when the profile list changes", () => {
+    const rig = start();
+    rig.setSettingElsewhere(USER_PROFILES_KEY, []);
+    expect(rig.settingsSections.length).toBeGreaterThan(1);
+    expect(rig.settingsSections.every((s) => s.title === manifest.name)).toBe(true);
   });
 
   it("has Safelight decode again when the untagged rule or the profile list changes", () => {
@@ -84,9 +96,27 @@ describe("activate", () => {
   });
 
   it("labels the menu item with the selection's size", () => {
-    const item = start().menuItems[0];
-    expect(typeof item.label === "function" && item.label(["a"])).toBe("Assign input profile…");
-    expect(typeof item.label === "function" && item.label(["a", "b", "c"])).toBe("Assign input profile… (3)");
+    const rig = start();
+    rig.setPhotos([{}, {}, {}]);
+    const item = rig.menuItems[0];
+    expect(typeof item.label === "function" && item.label(["p0"])).toBe("Assign input profile…");
+    expect(typeof item.label === "function" && item.label(["p0", "p1", "p2"])).toBe("Assign input profile… (3)");
+  });
+
+  it("greys the menu item out when every targeted photo is RAW", () => {
+    const rig = start();
+    rig.setPhotos([{ filename: "DSC01318.ARW" }, { filename: "IMG_2.CR3" }, { filename: "a.jpg" }]);
+    const item = rig.menuItems[0];
+    expect(item.enabled?.(["p0", "p1"])).toBe(false);
+    expect(item.enabled?.(["p0", "p2"])).toBe(true);
+  });
+
+  it("counts only the photos a profile applies to", () => {
+    const rig = start();
+    rig.setPhotos([{ filename: "DSC01318.ARW" }, { filename: "a.jpg" }, { filename: "b.png" }]);
+    const item = rig.menuItems[0];
+    expect(typeof item.label === "function" && item.label(["p0", "p1"])).toBe("Assign input profile…");
+    expect(typeof item.label === "function" && item.label(["p0", "p1", "p2"])).toBe("Assign input profile… (2)");
   });
 });
 
@@ -159,7 +189,8 @@ describe("panel", () => {
     await user.click(await screen.findByRole("button", { name: "Remove" }));
     await waitFor(() => expect(optionLabels()).not.toContain("Scanner Profile"));
     expect(optionLabels()).toContain("Missing profile");
-    expect(screen.getByText(/it was removed, so the embedded profile is used/)).toBeTruthy();
+    expect(menu().title).toMatch(/it was removed, so the embedded profile is used/);
+    expect(screen.queryByText(/it was removed, so the embedded profile is used/)).toBeNull();
   });
 
   it("keeps a profile when the removal is cancelled", async () => {
@@ -178,11 +209,28 @@ describe("panel", () => {
     const rig = start();
     rig.setPhotos([{ filename: "DSC_0001.NEF" }]);
     const { unmount } = render(<Panel rig={rig} />);
-    expect(screen.getByText(/RAW photos take their colour from the camera/)).toBeTruthy();
+    const raw = screen.getByText(/RAW photos take their colour from the camera/);
+    expect(raw.className).toBe(NOTE_CLASS);
+    expect(raw.style.fontSize).toBe("");
     unmount();
     rig.setPhotos([]);
     render(<Panel rig={rig} />);
-    expect(screen.getByText("No photo is open.")).toBeTruthy();
+    expect(screen.getByText("No photo is open.").className).toBe(NOTE_CLASS);
+  });
+
+  it("pads its body and its notes 12px, as core panels in the dock are", () => {
+    const rig = start();
+    rig.setPhotos([{ fileHandle: handleOf(p3Jpeg) }]);
+    const { container, unmount } = render(<Panel rig={rig} />);
+    expect((container.firstElementChild as HTMLElement).style.padding).toBe("12px");
+    unmount();
+    expect(rig.stylesheets.at(-1)!.css).toContain(`.${NOTE_CLASS}) { padding: 12px;`);
+  });
+
+  it("sizes its notes from a stylesheet that follows Larger text", () => {
+    const sheet = start().stylesheets.at(-1)!;
+    expect(sheet.css).toContain(`.${NOTE_CLASS}`);
+    expect(sheet.css).toContain(`html.sl-larger-text .${NOTE_CLASS}`);
   });
 
   it("disables the menu for a profile only the standard decode reads", async () => {
@@ -191,38 +239,85 @@ describe("panel", () => {
     rig.setPhotos([{ fileHandle: handleOf(cmyk) }]);
     render(<Panel rig={rig} />);
     await waitFor(() => expect(menu().disabled).toBe(true));
-    expect(screen.getByText(/Coated FOGRA39: This profile isn't for RGB or greyscale images/)).toBeTruthy();
+    expect(menu().title).toMatch(/Coated FOGRA39: This profile isn't for RGB or greyscale images/);
+    expect(screen.queryByText(/Coated FOGRA39: This profile isn't for RGB or greyscale images/)).toBeNull();
   });
 });
 
 describe("Library dialogue", () => {
-  it("assigns one profile to every targeted photo", async () => {
+  it("opens core's dialogue for the targeted photos and assigns one profile to all of them", async () => {
     const rig = start();
     rig.setPhotos([{}, {}, {}]);
     render(<DialogHost rig={rig} />);
     expect(screen.queryByRole("dialog")).toBeNull();
     act(() => rig.menuItems[0].onClick(["p0", "p2"]));
-    expect(screen.getByRole("dialog").textContent).toContain("Input profile for 2 photos");
+    expect(rig.dialogs).toHaveLength(1);
+    expect(screen.getByRole("dialog", { name: "Input profile for 2 photos" })).toBeTruthy();
     const user = userEvent.setup();
     await user.selectOptions(menu(), "prophoto-rgb");
     await user.click(screen.getByRole("button", { name: "Assign" }));
     expect(rig.assigned).toEqual([{ ids: ["p0", "p2"], token: "assign:prophoto-rgb" }]);
+    expect(rig.dialogs).toEqual([]);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("leaves RAW photos out of a mixed selection", async () => {
+    const rig = start();
+    rig.setPhotos([{ filename: "DSC01318.ARW" }, { filename: "a.jpg" }, { filename: "b.tif" }]);
+    render(<DialogHost rig={rig} />);
+    act(() => rig.menuItems[0].onClick(["p0", "p1", "p2"]));
+    expect(screen.getByRole("dialog", { name: "Input profile for 2 photos" })).toBeTruthy();
+    const user = userEvent.setup();
+    await user.selectOptions(menu(), "prophoto-rgb");
+    await user.click(screen.getByRole("button", { name: "Assign" }));
+    expect(rig.assigned).toEqual([{ ids: ["p1", "p2"], token: "assign:prophoto-rgb" }]);
+  });
+
+  it("opens nothing for RAW photos alone", () => {
+    const rig = start();
+    rig.setPhotos([{ filename: "DSC01318.ARW" }]);
+    act(() => rig.menuItems[0].onClick(["p0"]));
+    expect(rig.dialogs).toEqual([]);
+  });
+
+  it("names one photo in the singular", () => {
+    const rig = start();
+    rig.setPhotos([{}]);
+    render(<DialogHost rig={rig} />);
+    act(() => rig.menuItems[0].onClick(["p0"]));
+    expect(screen.getByRole("dialog", { name: "Input profile for 1 photo" })).toBeTruthy();
+  });
+
+  it("assigns on Enter", async () => {
+    const rig = start();
+    rig.setPhotos([{}]);
+    render(<DialogHost rig={rig} />);
+    act(() => rig.menuItems[0].onClick(["p0"]));
+    const user = userEvent.setup();
+    await user.selectOptions(menu(), "adobe-rgb");
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(rig.assigned).toEqual([{ ids: ["p0"], token: "assign:adobe-rgb" }]));
+    expect(rig.dialogs).toEqual([]);
+  });
+
+  it("opens nothing without photos", () => {
+    const rig = start();
+    act(() => rig.menuItems[0].onClick([]));
+    expect(rig.dialogs).toEqual([]);
   });
 
   it("closes on Cancel and on Escape without assigning", async () => {
     const rig = start();
+    rig.setPhotos([{}]);
     render(<DialogHost rig={rig} />);
     const user = userEvent.setup();
     act(() => rig.menuItems[0].onClick(["p0"]));
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(rig.escapeHandlers).toEqual([]);
     act(() => rig.menuItems[0].onClick(["p0"]));
-    expect(rig.escapeHandlers).toHaveLength(1);
     act(() => rig.pressEscape());
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(rig.escapeHandlers).toEqual([]);
+    expect(rig.dialogs).toEqual([]);
     expect(rig.assigned).toEqual([]);
   });
 });

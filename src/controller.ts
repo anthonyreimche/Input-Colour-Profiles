@@ -5,6 +5,7 @@
 // added or removed, here or in another window) tells Safelight to decode again.
 
 import { ProfileLibrary, USER_PROFILES_KEY, type AddResult, type LibraryEntry } from "./library";
+import { isConvertible } from "./menu";
 import { createResolver, type Resolver } from "./resolver";
 import type { SafelightAPI } from "./safelight";
 import { SRGB_ID } from "./spaces";
@@ -26,6 +27,8 @@ export interface Controller {
   /** Profiles for a menu, built-in first. */
   entries(): readonly LibraryEntry[];
   assign(ids: string[], value: string): Promise<void>;
+  /** The ids, of those given, whose photos a profile applies to (not RAW). */
+  convertible(ids: readonly string[]): string[];
   addFromFile(file: File): Promise<AddResult>;
   remove(id: string): void;
   subscribe(listener: () => void): () => void;
@@ -62,6 +65,13 @@ export function createController(api: SafelightAPI): Controller {
     untagged,
     entries: () => library.list(),
     assign: (ids, value) => api.catalog.setInputProfile(ids, tokenFor(value)),
+    convertible(ids) {
+      const wanted = new Set(ids);
+      return api.stores.useCatalogStore
+        .getState()
+        .photos.filter((p) => wanted.has(p.id) && isConvertible(p.filename))
+        .map((p) => p.id);
+    },
     async addFromFile(file) {
       if (file.size > MAX_PROFILE_BYTES) return { ok: false, error: TOO_BIG };
       return library.add(new Uint8Array(await file.arrayBuffer()), file.name);

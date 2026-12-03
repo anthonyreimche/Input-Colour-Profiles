@@ -5,8 +5,20 @@ import type { Controller } from "./controller";
 import { profileGroups, isConvertible, MISSING_LABEL } from "./menu";
 import { describeEmbedded, type EmbeddedDescription } from "./resolver";
 import { React, api } from "./rt";
-import type { CatalogPhoto } from "./safelight";
+import type { CatalogPhoto, SafelightAPI } from "./safelight";
 import { EMBEDDED, valueOf } from "./tokens";
+
+export const NOTE_CLASS = "input-colour-profiles-note";
+
+/** Core panels in the same dock pad their body px-3 py-3. */
+const BODY_PADDING = 12;
+
+/** Inline sizes escape core's Larger text rule, so the note is sized here. */
+export function panelCss(t: SafelightAPI["ui"]["tokens"]): string {
+  return `:where(.${NOTE_CLASS}) { padding: ${BODY_PADDING}px; font-size: 11px; color: ${t.textMuted}; }
+html.sl-larger-text .${NOTE_CLASS} { font-size: 13px !important; line-height: 1.45 !important; }
+`;
+}
 
 export function useController(controller: Controller): number {
   return React.useSyncExternalStore(controller.subscribe, controller.revision);
@@ -40,10 +52,10 @@ export function embeddedLabel(embedded: EmbeddedDescription | null, untaggedLabe
 
 export function InputProfilePanel({ controller }: { controller: Controller }) {
   useController(controller);
-  const { Select, Button, Field, Stack, Row, tokens, alertDialog, confirmDialog } = api.ui;
+  const { Select, Button, Field, Stack, Row, alertDialog, confirmDialog } = api.ui;
   const photo = api.catalog.useActivePhoto();
   const embedded = useEmbedded(photo);
-  const note = (text: string) => <div style={{ padding: 8, color: tokens.textMuted, fontSize: 11 }}>{text}</div>;
+  const note = (text: string) => <div className={NOTE_CLASS}>{text}</div>;
 
   if (!photo) return note("No photo is open.");
   if (!isConvertible(photo.filename)) return note("RAW photos take their colour from the camera, not from a profile.");
@@ -85,11 +97,12 @@ export function InputProfilePanel({ controller }: { controller: Controller }) {
   }
 
   return (
-    <div style={{ padding: 8 }}>
+    <div style={{ padding: BODY_PADDING }}>
       <Stack gap={8}>
-        <Field label="Input profile" hint={hint}>
+        <Field label="Input profile">
           <Select
             value={value}
+            title={hint}
             groups={groups}
             disabled={unsupported}
             ariaLabel="Input profile"
