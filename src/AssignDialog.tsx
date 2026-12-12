@@ -18,7 +18,7 @@ function AssignDialog({ controller, ids, close }: AssignDialogProps) {
   const [value, setValue] = React.useState(EMBEDDED);
   const { Select, Button } = api.ui;
   const { Dialog } = api.components;
-  const count = ids.length === 1 ? "1 photo" : `${ids.length} photos`;
+  const t = api.i18n.useT();
 
   async function apply() {
     await controller.assign(ids, value);
@@ -27,24 +27,24 @@ function AssignDialog({ controller, ids, close }: AssignDialogProps) {
 
   return (
     <Dialog
-      title={`Input profile for ${count}`}
+      title={t("Input profile for {count} photos", { count: ids.length })}
       onClose={close}
       onSubmit={() => void apply()}
       footer={
         <>
           <Button variant="ghost" onClick={close}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button variant="primary" onClick={() => void apply()}>
-            Assign
+            {t("Assign")}
           </Button>
         </>
       }
     >
       <Select
         value={value}
-        groups={profileGroups(controller.entries(), "Embedded profile", value)}
-        ariaLabel="Input profile"
+        groups={profileGroups(controller.entries(), t("Embedded profile"), value, t)}
+        ariaLabel={t("Input profile")}
         onChange={setValue}
       />
     </Dialog>

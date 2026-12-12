@@ -86,6 +86,11 @@ export function createResolver({ library, untaggedProfileId }: ResolverDeps): Re
   };
 }
 
+/** Names and reasons the panel shows in the person's language. */
+export const COLOUR_CODES = "Colour codes";
+export const UNNAMED_PROFILE = "Unnamed profile";
+export const UNREAD_COLOUR_CODES = "They describe HDR or a space this extension doesn't read.";
+
 export type EmbeddedDescription =
   | { kind: "none" }
   | { kind: "profile"; name: string }
@@ -99,9 +104,9 @@ export async function describeEmbedded(file: Blob): Promise<EmbeddedDescription>
     const profile = nclxProfile(embedded);
     return profile
       ? { kind: "profile", name: profile.description }
-      : { kind: "unsupported", name: "Colour codes", reason: "They describe HDR or a space this extension doesn't read." };
+      : { kind: "unsupported", name: COLOUR_CODES, reason: UNREAD_COLOUR_CODES };
   }
   const parsed = parseProfile(embedded.bytes);
-  const name = profileDescription(embedded.bytes) || "Unnamed profile";
+  const name = profileDescription(embedded.bytes) || UNNAMED_PROFILE;
   return parsed.ok ? { kind: "profile", name } : { kind: "unsupported", name, reason: parsed.error };
 }

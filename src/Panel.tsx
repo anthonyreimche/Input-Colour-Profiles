@@ -2,8 +2,8 @@
 // read with, and adding a profile of your own.
 
 import type { Controller } from "./controller";
-import { profileGroups, isConvertible, MISSING_LABEL } from "./menu";
-import { describeEmbedded, type EmbeddedDescription } from "./resolver";
+import { profileGroups, isConvertible, type Translate } from "./menu";
+import { COLOUR_CODES, UNNAMED_PROFILE, describeEmbedded, type EmbeddedDescription } from "./resolver";
 import { React, api } from "./rt";
 import type { CatalogPhoto, SafelightAPI } from "./safelight";
 import { EMBEDDED, valueOf } from "./tokens";
@@ -44,10 +44,15 @@ function useEmbedded(photo: CatalogPhoto | undefined): EmbeddedDescription | nul
   return found && found.id === id ? found.description : null;
 }
 
-export function embeddedLabel(embedded: EmbeddedDescription | null, untaggedLabel: string): string {
-  if (!embedded) return "Embedded profile";
-  if (embedded.kind === "none") return `No profile: read as ${untaggedLabel}`;
-  return `Embedded: ${embedded.name}`;
+/** A profile's own name as it is; the names this extension gives, translated. */
+function shownName(name: string, t: Translate): string {
+  return name === COLOUR_CODES || name === UNNAMED_PROFILE ? t(name) : name;
+}
+
+export function embeddedLabel(embedded: EmbeddedDescription | null, untaggedLabel: string, t: Translate): string {
+  if (!embedded) return t("Embedded profile");
+  if (embedded.kind === "none") return t("No profile: read as {profile}", { profile: untaggedLabel });
+  return t("Embedded: {profile}", { profile: shownName(embedded.name, t) });
 }
 
 export function InputProfilePanel({ controller }: { controller: Controller }) {
@@ -55,23 +60,27 @@ export function InputProfilePanel({ controller }: { controller: Controller }) {
   const { Select, Button, Field, Stack, Row, alertDialog, confirmDialog } = api.ui;
   const photo = api.catalog.useActivePhoto();
   const embedded = useEmbedded(photo);
+  const t = api.i18n.useT();
   const note = (text: string) => <div className={NOTE_CLASS}>{text}</div>;
 
-  if (!photo) return note("No photo is open.");
-  if (!isConvertible(photo.filename)) return note("RAW photos take their colour from the camera, not from a profile.");
+  if (!photo) return note(t("No photo is open."));
+  if (!isConvertible(photo.filename)) return note(t("RAW photos take their colour from the camera, not from a profile."));
 
   const value = valueOf(photo.inputProfile);
   const entries = controller.entries();
   const untaggedLabel = controller.library.get(controller.untagged())?.label ?? "sRGB";
-  const groups = profileGroups(entries, embeddedLabel(embedded, untaggedLabel), value);
+  const groups = profileGroups(entries, embeddedLabel(embedded, untaggedLabel, t), value, t);
   const selected = entries.find((e) => e.id === value);
   const unsupported = embedded?.kind === "unsupported";
   const missing = value !== EMBEDDED && !selected;
 
   const hint = unsupported
-    ? `${embedded.name}: ${embedded.reason} Safelight's standard decode shows this photo.`
+    ? t("{profile}: {reason} Safelight's standard decode shows this photo.", {
+        profile: shownName(embedded.name, t),
+        reason: t(embedded.reason),
+      })
     : missing
-      ? `${MISSING_LABEL}: it was removed, so the embedded profile is used.`
+      ? t("Missing profile: it was removed, so the embedded profile is used.")
       : undefined;
 
   async function add() {
@@ -79,7 +88,7 @@ export function InputProfilePanel({ controller }: { controller: Controller }) {
     if (!file) return;
     const added = await controller.addFromFile(file);
     if (!added.ok) {
-      await alertDialog({ title: "Couldn't add this profile", message: added.error });
+      await alertDialog({ title: t("Couldn't add this profile"), message: t(added.error) });
       return;
     }
     if (photo) await controller.assign([photo.id], added.entry.id);
@@ -88,9 +97,9 @@ export function InputProfilePanel({ controller }: { controller: Controller }) {
   async function remove() {
     if (!selected?.user) return;
     const sure = await confirmDialog({
-      title: `Remove ${selected.label}?`,
-      message: "Photos given this profile go back to their embedded profile.",
-      confirmLabel: "Remove",
+      title: t("Remove {profile}?", { profile: selected.label }),
+      message: t("Photos given this profile go back to their embedded profile."),
+      confirmLabel: t("Remove"),
       variant: "danger",
     });
     if (sure) controller.remove(selected.id);
@@ -99,23 +108,23 @@ export function InputProfilePanel({ controller }: { controller: Controller }) {
   return (
     <div style={{ padding: BODY_PADDING }}>
       <Stack gap={8}>
-        <Field label="Input profile">
+        <Field label={t("Input profile")}>
           <Select
             value={value}
             title={hint}
             groups={groups}
             disabled={unsupported}
-            ariaLabel="Input profile"
+            ariaLabel={t("Input profile")}
             onChange={(next) => void controller.assign([photo.id], next)}
           />
         </Field>
         <Row gap={6}>
           <Button size="sm" variant="secondary" onClick={() => void add()}>
-            Add profile…
+            {t("Add profile…")}
           </Button>
           {selected?.user ? (
             <Button size="sm" variant="ghost" onClick={() => void remove()}>
-              Remove
+              {t("Remove")}
             </Button>
           ) : null}
         </Row>

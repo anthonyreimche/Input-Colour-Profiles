@@ -54,9 +54,10 @@ export function activate(host: SafelightAPI): void {
   });
   host.registerGridMenuItem({
     id: MENU_ID,
+    // A label worked out per click isn't translated by Safelight, so it is here.
     label: (ids) => {
       const count = active.convertible(ids).length;
-      return count > 1 ? `Assign input profile… (${count})` : "Assign input profile…";
+      return count > 1 ? host.i18n.t("Assign input profile… ({count})", { count }) : host.i18n.t("Assign input profile…");
     },
     enabled: (ids) => active.convertible(ids).length > 0,
     onClick: (ids) => openAssignDialog(active, active.convertible(ids)),

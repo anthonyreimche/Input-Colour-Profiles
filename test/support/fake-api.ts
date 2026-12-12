@@ -8,6 +8,9 @@
 // DialogLayer, and Dialog takes Escape and Enter as core's does.
 
 import * as React from "react";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { createPortal } from "react-dom";
 import type {
   ButtonProps,
@@ -39,6 +42,7 @@ type FakeMembers = Pick<
   | "registerSettings"
   | "registerGridMenuItem"
   | "registerStylesheet"
+  | "i18n"
 > & {
   develop: Pick<SafelightAPI["develop"], "registerInputProfiles" | "invalidateInputProfiles">;
   catalog: Pick<SafelightAPI["catalog"], "useActivePhoto" | "setInputProfile">;
@@ -84,6 +88,28 @@ export interface Rig {
   setSettingElsewhere(key: string, value: unknown): void;
   /** Renders the open dialogues, as core's dialogue host does. */
   DialogLayer: React.ComponentType;
+  /** Every key the extension asked api.i18n for, in any language. */
+  asked: Set<string>;
+}
+
+/** A locale file's entry: text, or plural forms picked by `count`. */
+export type Message = string | Readonly<Record<string, string>>;
+
+/** The English plural forms the extension ships, which core reads as it reads any language's. */
+const ENGLISH: Readonly<Record<string, Message>> = JSON.parse(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "..", "locales", "en.json"), "utf8"),
+);
+
+/** Fills `{name}` placeholders and picks a plural form by `count`, the way core does. */
+function format(message: Message, language: string, values?: Readonly<Record<string, string | number>>): string {
+  const count = values?.count;
+  const text =
+    typeof message === "string"
+      ? message
+      : (message[`=${count}`] ??
+        message[new Intl.PluralRules(language).select(typeof count === "number" ? count : 0)] ??
+        message.other);
+  return text.replace(/\{(\w+)\}/g, (token, name: string) => (values?.[name] === undefined ? token : String(values[name])));
 }
 
 const TOKENS = new Proxy({}, { get: (_, key) => `var(--${String(key)})` }) as SafelightAPI["ui"]["tokens"];
@@ -103,7 +129,16 @@ const Field = ({ label, hint, children }: FieldProps) =>
 const Stack = ({ children }: StackProps) => React.createElement("div", null, children);
 const Row = ({ children }: RowProps) => React.createElement("div", null, children);
 
-export function fakeApi(): Rig {
+export function fakeApi({
+  language = "en",
+  messages = {} as Readonly<Record<string, Message>>,
+} = {}): Rig {
+  const asked = new Set<string>();
+  const t = (key: string, values?: Readonly<Record<string, string | number>>): string => {
+    asked.add(key);
+    const own = messages[key];
+    return own !== undefined ? format(own, language, values) : format(ENGLISH[key] ?? key, "en", values);
+  };
   const settings = new Map<string, unknown>();
   const settingListeners = new Set<(key: string, value: unknown) => void>();
   let photos: CatalogPhoto[] = [];
@@ -139,6 +174,7 @@ export function fakeApi(): Rig {
       settingListeners.forEach((l) => l(key, value));
     },
     DialogLayer,
+    asked,
   };
 
   const dialogListeners = new Set<() => void>();
@@ -214,6 +250,13 @@ export function fakeApi(): Rig {
     registerSettings: (c) => void rig.settingsSections.push(c),
     registerGridMenuItem: (c) => void rig.menuItems.push(c),
     registerStylesheet: (c) => void rig.stylesheets.push(c),
+    i18n: {
+      t,
+      useT: () => t,
+      language: () => language,
+      useLanguage: () => language,
+      onChange: () => () => {},
+    },
     develop: {
       registerInputProfiles: (r) => void rig.resolvers.push(r),
       invalidateInputProfiles: () => void rig.invalidations++,

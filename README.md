@@ -40,6 +40,10 @@ A photo whose profile works out to sRGB also stays with the standard decode. It 
 - Changing a photo's profile is like changing its rating: it doesn't go into the edit history, presets or copy and paste.
 - The pixels are converted at 8 bits per channel, as the files are decoded today.
 
+## Languages
+
+From 1.1.0, on Safelight 3.2.11 or newer, the panel, the Library's **Assign input profile…** dialogue and Preferences ▸ Extensions ▸ Input Colour Profiles follow Safelight's language: English, French, German, Simplified Chinese and Traditional Chinese. The translations are in `locales/`, keyed by the English text. Profile names stay as the profiles give them.
+
 ## Develop
 
 ```bash
@@ -49,7 +53,7 @@ npm run check    # typecheck, build, then test
 
 `npm test` runs the unit tests. `test/bundle.test.ts` checks the built bundle, so it needs `npm run build` first. `test/real-profiles.test.ts` compares against the profiles Windows ships, and skips where they aren't installed.
 
-Needs Safelight 3.2.9 or later.
+Needs Safelight 3.2.11 or later.
 
 ## Licence
 
